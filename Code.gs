@@ -43,10 +43,11 @@ function saveKnowledge(data) {
     data.category || '', data.title || '', data.description || '', data.steps || '',
     data.keywords || '', data.recorder || '', data.handler || '',
     data.created || now, now, data.note || '', data.status || '待填寫',
-    data.severity || '', data.reporter || '', data.charge || '',
-    data.maintId || '', data.assignee || '', data.due || ''
+    data.severity || '', data.reporter || '', '',
+    data.maintId || ('M-' + Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyyMMddHHmmss')), data.assignee || '', data.due || ''
   ];
   if (data.row) {
+    row[15] = sheet.getRange(data.row, 16).getValue() || row[15];
     const existingId = sheet.getRange(data.row, 1).getValue();
     if (data.id && existingId && String(existingId) !== String(data.id)) {
       throw new Error('紀錄位置已變更，請重新整理後再編輯');

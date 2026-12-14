@@ -16,33 +16,53 @@ pre{white-space:pre-wrap;font-family:inherit;background:#fafafa;padding:10px;bor
 <b>查詢條件</b><br>
 <input id="kw" placeholder="關鍵字">
 <select id="fStatus"><option value="">全部狀態</option><option>待填寫</option><option>處理中</option><option>已解決</option></select>
-<input id="fAssignee" placeholder="指派給">
+<select id="fAssignee"><option value="">全部指派人員</option></select>
 <button onclick="render()">查詢</button>
 <button onclick="exportCsv()">匯出 CSV</button>
 <button onclick="showForm()">＋ 派送／回報問題</button>
 </div>
 <div class="card"><table><thead><tr>
-<th>編號</th><th>類別</th><th>嚴重性</th><th>狀態</th><th>指派給</th><th>完成期限</th><th>更新</th><th>摘要</th><th>扣點</th>
+<th>維護編號</th><th>類別</th><th>嚴重性</th><th>狀態</th><th>指派給</th><th>完成期限</th><th>更新</th><th>摘要</th>
 </tr></thead><tbody id="tbody"></tbody></table></div>
 <div id="detail"></div>
 <div class="card" id="form" style="display:none">
 <h3>派送／回報問題</h3>
-<input id="category" placeholder="分類"><input id="title" placeholder="問題標題／摘要 *" style="width:40%">
+<select id="category" onchange="maybeAdd(this,'分類')"></select><input id="title" placeholder="問題標題／摘要 *" style="width:40%">
 <select id="severity"><option value="">嚴重性</option><option>高</option><option>中</option><option>低</option></select>
 <select id="status"><option>待填寫</option><option>處理中</option><option>已解決</option></select><br>
-<input id="assignee" placeholder="指派給（部門人員）"><input id="due" type="date">
-<input id="reporter" placeholder="回報人"><input id="recorder" placeholder="記錄人">
-<input id="handler" placeholder="原處理人"><input id="maintId" placeholder="維護編號">
-<select id="charge"><option value="">是否扣點</option><option>是</option><option>否</option></select><br>
-<textarea id="description" rows="3" style="width:96%" placeholder="問題描述／症狀"></textarea><br>
-<textarea id="steps" rows="6" style="width:96%" placeholder="解決方法（步驟，一行一步）"></textarea><br>
-<input id="keywords" placeholder="關鍵字（逗號分隔）" style="width:40%"><input id="note" placeholder="備註">
+<select id="assignee" onchange="maybeAdd(this,'指派人員')"></select><input id="due" type="date">
+<select id="reporter" onchange="maybeAdd(this,'回報人')"></select><select id="recorder" onchange="maybeAdd(this,'記錄人')"></select>
+<select id="handler" onchange="maybeAdd(this,'原處理人')"></select><span style="color:#666">維護編號：系統自動編號</span><br>
+<textarea id="description" rows="8" style="width:98%" placeholder="問題描述／症狀"></textarea><br>
+<textarea id="steps" rows="12" style="width:98%" placeholder="解決方法（步驟，一行一步）"></textarea><br>
+<input id="keywords" placeholder="關鍵字（逗號分隔）" style="width:60%"><br>
+<textarea id="note" rows="6" style="width:98%" placeholder="備註"></textarea><br>
 <button onclick="save()">儲存</button> <span id="msg"></span>
 </div></div>
 <script>
 let rows=[],current=null;
 function esc(s){return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
-function load(){google.script.run.withSuccessHandler(r=>{rows=r;render()}).listKnowledge()}
+function fillSelect(id,values,placeholder){
+  const el=document.getElementById(id),cur=el.value;
+  el.innerHTML='<option value="">'+placeholder+'</option>'+values.map(v=>'<option>'+esc(v)+'</option>').join('')+'<option value="__add__">＋ 新增…</option>';
+  if(cur&&cur!=='__add__')el.value=cur;
+}
+function populate(){
+  const uniq=a=>[...new Set(a.filter(Boolean))];
+  const cats=uniq(['NBLink','網路','硬體','印表機','帳號權限','Excel','其他'].concat(rows.map(r=>r.category)));
+  const people=uniq(rows.flatMap(r=>[r.assignee,r.reporter,r.recorder,r.handler]));
+  fillSelect('category',cats,'請選擇分類');
+  ['assignee','reporter','recorder','handler'].forEach((id,i)=>fillSelect(id,people,['請選擇指派人員','請選擇回報人','請選擇記錄人','請選擇原處理人'][i]));
+  const fa=document.getElementById('fAssignee');
+  fa.innerHTML='<option value="">全部指派人員</option>'+people.map(v=>'<option>'+esc(v)+'</option>').join('');
+}
+function maybeAdd(el,label){
+  if(el.value!=='__add__')return;
+  const v=prompt('新增'+label+'：');
+  if(v&&v.trim()){const o=document.createElement('option');o.textContent=v.trim();el.insertBefore(o,el.lastElementChild);el.value=v.trim();}
+  else el.value='';
+}
+function load(){google.script.run.withSuccessHandler(r=>{rows=r;populate();render()}).listKnowledge()}
 function filtered(){
   const kw=document.getElementById('kw').value.toLowerCase(),st=document.getElementById('fStatus').value,
         as=document.getElementById('fAssignee').value.trim();
@@ -51,11 +71,11 @@ function filtered(){
 function render(){
   const today=new Date().toISOString().slice(0,10);
   document.getElementById('tbody').innerHTML=filtered().map(r=>`<tr onclick="show(${r.row})">
-    <td>${esc(r.id)}</td><td>${esc(r.category)}</td><td>${esc(r.severity)}</td>
+    <td>${esc(r.maintId||r.id)}</td><td>${esc(r.category)}</td><td>${esc(r.severity)}</td>
     <td><span class="badge">${esc(r.status)}</span></td><td>${esc(r.assignee)}</td>
     <td class="${r.due&&r.due<today&&r.status!=='已解決'?'overdue':''}">${esc(r.due)}</td>
-    <td>${esc(r.updated)}</td><td>${esc(r.title)}</td><td>${esc(r.charge)}</td></tr>`).join('')
-    ||'<tr><td colspan="9">尚無紀錄</td></tr>';
+    <td>${esc(r.updated)}</td><td>${esc(r.title)}</td></tr>`).join('')
+    ||'<tr><td colspan="8">尚無紀錄</td></tr>';
 }
 function show(row){
   current=rows.find(r=>r.row===row);
@@ -66,20 +86,20 @@ function show(row){
 }
 function showForm(){current=null;document.getElementById('form').style.display='block'}
 function edit(){
-  showForm();
-  ['category','title','severity','status','assignee','due','reporter','recorder','handler','maintId','charge','description','steps','keywords','note']
+  const keep=current;showForm();current=keep;populate();
+  ['category','title','severity','status','assignee','due','reporter','recorder','handler','description','steps','keywords','note']
     .forEach(id=>document.getElementById(id).value=current[id]||'');
 }
 function save(){
   const data=current?{row:current.row,id:current.id,created:current.created}:{};
-  ['category','title','severity','status','assignee','due','reporter','recorder','handler','maintId','charge','description','steps','keywords','note']
+  ['category','title','severity','status','assignee','due','reporter','recorder','handler','description','steps','keywords','note']
     .forEach(id=>data[id]=document.getElementById(id).value.trim());
   if(!data.title){alert('請填問題標題');return}
   google.script.run.withSuccessHandler(()=>{document.getElementById('msg').textContent='已儲存';load()}).saveKnowledge(data);
 }
 function exportCsv(){
-  const head=['編號','分類','標題','狀態','嚴重性','指派給','完成期限','回報人','更新日期','是否扣點'];
-  const lines=[head.join(',')].concat(filtered().map(r=>[r.id,r.category,r.title,r.status,r.severity,r.assignee,r.due,r.reporter,r.updated,r.charge]
+  const head=['維護編號','分類','標題','狀態','嚴重性','指派給','完成期限','回報人','更新日期'];
+  const lines=[head.join(',')].concat(filtered().map(r=>[r.maintId||r.id,r.category,r.title,r.status,r.severity,r.assignee,r.due,r.reporter,r.updated]
     .map(v=>'"'+String(v||'').replace(/"/g,'""')+'"').join(',')));
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob(['\ufeff'+lines.join('\n')],{type:'text/csv'}));
