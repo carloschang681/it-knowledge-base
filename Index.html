@@ -40,7 +40,7 @@ pre{white-space:pre-wrap;font-family:inherit;background:#fafafa;padding:10px;bor
 <button onclick="save()">儲存</button> <span id="msg"></span>
 </div></div>
 <script>
-let rows=[],current=null;
+let rows=[],current=null,options={categories:[],people:[]};
 function esc(s){return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function fillSelect(id,values,placeholder){
   const el=document.getElementById(id),cur=el.value;
@@ -49,20 +49,23 @@ function fillSelect(id,values,placeholder){
 }
 function populate(){
   const uniq=a=>[...new Set(a.filter(Boolean))];
-  const cats=uniq(['NBLink','網路','硬體','印表機','帳號權限','Excel','其他'].concat(rows.map(r=>r.category)));
-  const people=uniq(rows.flatMap(r=>[r.assignee,r.reporter,r.recorder,r.handler]));
+  const cats=uniq(options.categories.concat(rows.map(r=>r.category)));
+  const people=uniq(options.people.concat(rows.flatMap(r=>[r.assignee,r.reporter,r.recorder,r.handler])));
   fillSelect('category',cats,'請選擇分類');
   ['assignee','reporter','recorder','handler'].forEach((id,i)=>fillSelect(id,people,['請選擇指派人員','請選擇回報人','請選擇記錄人','請選擇原處理人'][i]));
-  const fa=document.getElementById('fAssignee');
+  const fa=document.getElementById('fAssignee'),cur=fa.value;
   fa.innerHTML='<option value="">全部指派人員</option>'+people.map(v=>'<option>'+esc(v)+'</option>').join('');
+  fa.value=cur;
 }
 function maybeAdd(el,label){
   if(el.value!=='__add__')return;
   const v=prompt('新增'+label+'：');
-  if(v&&v.trim()){const o=document.createElement('option');o.textContent=v.trim();el.insertBefore(o,el.lastElementChild);el.value=v.trim();}
-  else el.value='';
+  if(!v||!v.trim()){el.value='';return}
+  const val=v.trim(), type=el.id==='category'?'category':'people', id=el.id;
+  google.script.run.withSuccessHandler(o=>{options=o;populate();document.getElementById(id).value=val;})
+    .addOption(type,val);
 }
-function load(){google.script.run.withSuccessHandler(r=>{rows=r;populate();render()}).listKnowledge()}
+function load(){google.script.run.withSuccessHandler(o=>{options=o;google.script.run.withSuccessHandler(r=>{rows=r;populate();render()}).listKnowledge()}).getOptions()}
 function filtered(){
   const kw=document.getElementById('kw').value.toLowerCase(),st=document.getElementById('fStatus').value,
         as=document.getElementById('fAssignee').value.trim();

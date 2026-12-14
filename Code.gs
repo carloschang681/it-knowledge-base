@@ -58,3 +58,32 @@ function saveKnowledge(data) {
   }
   return { ok: true, id: row[0] };
 }
+
+function getOptions() {
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  return {
+    categories: readOptions_(ss, '分類清單', ['NBLink','網路','硬體','印表機','帳號權限','Excel','其他']),
+    people: readOptions_(ss, '人員清單', [])
+  };
+}
+function readOptions_(ss, name, defaults) {
+  let sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    sh.appendRow([name]);
+    defaults.forEach(v => sh.appendRow([v]));
+  }
+  const vals = sh.getDataRange().getValues().slice(1).map(r => String(r[0] || '').trim()).filter(Boolean);
+  return [...new Set(vals)];
+}
+function addOption(type, value) {
+  value = String(value || '').trim();
+  if (!value) return getOptions();
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  const name = type === 'category' ? '分類清單' : '人員清單';
+  getOptions(); // ensure sheets exist
+  const sh = ss.getSheetByName(name);
+  const existing = readOptions_(ss, name, []);
+  if (!existing.includes(value)) sh.appendRow([value]);
+  return getOptions();
+}
