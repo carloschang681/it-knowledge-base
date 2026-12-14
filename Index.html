@@ -19,7 +19,13 @@ pre{white-space:pre-wrap;font-family:inherit;background:#fafafa;padding:10px;bor
 <select id="fAssignee"><option value="">全部指派人員</option></select>
 <button onclick="render()">查詢</button>
 <button onclick="exportCsv()">匯出 CSV</button>
-<button onclick="showForm()">＋ 派送／回報問題</button>
+<button onclick="showForm()">＋ 派送／回報問題</button> <button onclick="toggleSettings()">⚙ 設定部門人員</button>
+</div>
+<div class="card" id="settings" style="display:none">
+<h3>設定部門人員（指派時寄 Email 通知）</h3>
+<div id="peopleList"></div>
+<input id="newPerson" placeholder="姓名"><input id="newEmail" placeholder="Email" style="width:35%">
+<button onclick="savePerson()">新增／更新人員</button> <span id="setMsg"></span>
 </div>
 <div class="card"><table><thead><tr>
 <th>維護編號</th><th>類別</th><th>嚴重性</th><th>狀態</th><th>指派給</th><th>完成期限</th><th>更新</th><th>摘要</th>
@@ -40,7 +46,7 @@ pre{white-space:pre-wrap;font-family:inherit;background:#fafafa;padding:10px;bor
 <button onclick="save()">儲存</button> <span id="msg"></span>
 </div></div>
 <script>
-let rows=[],current=null,options={categories:[],people:[]};
+let rows=[],current=null,options={categories:[],people:[],peopleEmails:{}};
 function esc(s){return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function fillSelect(id,values,placeholder){
   const el=document.getElementById(id),cur=el.value;
@@ -64,6 +70,22 @@ function maybeAdd(el,label){
   const val=v.trim(), type=el.id==='category'?'category':'people', id=el.id;
   google.script.run.withSuccessHandler(o=>{options=o;populate();document.getElementById(id).value=val;})
     .addOption(type,val);
+}
+function toggleSettings(){
+  const el=document.getElementById('settings');
+  el.style.display=el.style.display==='none'?'block':'none';renderPeople();
+}
+function renderPeople(){
+  document.getElementById('peopleList').innerHTML=options.people.length?options.people.map(n=>
+    '<div>'+esc(n)+'　'+esc(options.peopleEmails[n]||'（未設定 Email）')+
+    ' <button onclick="editPerson(\''+esc(n)+'\')">編輯</button></div>').join(''):'尚無人員';
+}
+function editPerson(n){document.getElementById('newPerson').value=n;document.getElementById('newEmail').value=options.peopleEmails[n]||''}
+function savePerson(){
+  const n=document.getElementById('newPerson').value.trim(),e=document.getElementById('newEmail').value.trim();
+  if(!n){alert('請填姓名');return}
+  google.script.run.withSuccessHandler(o=>{options=o;populate();renderPeople();
+    document.getElementById('setMsg').textContent='已儲存';}).savePerson(n,e);
 }
 function load(){google.script.run.withSuccessHandler(o=>{options=o;google.script.run.withSuccessHandler(r=>{rows=r;populate();render()}).listKnowledge()}).getOptions()}
 function filtered(){
@@ -97,7 +119,7 @@ function edit(){
     .forEach(id=>document.getElementById(id).value=current[id]||'');
 }
 function save(){
-  const data=current?{row:current.row,id:current.id,created:current.created}:{};
+  const data=current?{row:current.row,id:current.id,created:current.created,prevAssignee:current.assignee,maintId:current.maintId}:{};
   ['category','title','severity','status','assignee','due','reporter','recorder','handler','description','steps','keywords','note']
     .forEach(id=>data[id]=document.getElementById(id).value.trim());
   if(!data.title){alert('請填問題標題');return}
