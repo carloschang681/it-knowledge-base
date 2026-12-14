@@ -14,7 +14,7 @@ pre{white-space:pre-wrap;font-family:inherit;background:#fafafa;padding:10px;bor
 <h1>資訊部問題與解法知識庫</h1>
 <div class="card">
 <b>查詢條件</b><br>
-<input id="kw" placeholder="關鍵字">
+<input id="kw" placeholder="關鍵字"><input id="fId" placeholder="編號（維護編號）">
 <select id="fStatus"><option value="">全部狀態</option><option>待填寫</option><option>處理中</option><option>已解決</option></select>
 <select id="fAssignee"><option value="">全部指派人員</option></select>
 <button onclick="render()">查詢</button>
@@ -67,14 +67,14 @@ function maybeAdd(el,label){
 }
 function load(){google.script.run.withSuccessHandler(o=>{options=o;google.script.run.withSuccessHandler(r=>{rows=r;populate();render()}).listKnowledge()}).getOptions()}
 function filtered(){
-  const kw=document.getElementById('kw').value.toLowerCase(),st=document.getElementById('fStatus').value,
+  const kw=document.getElementById('kw').value.toLowerCase(),fid=document.getElementById('fId').value.trim().toLowerCase(),st=document.getElementById('fStatus').value,
         as=document.getElementById('fAssignee').value.trim();
-  return rows.filter(r=>(!kw||JSON.stringify(r).toLowerCase().includes(kw))&&(!st||r.status===st)&&(!as||r.assignee===as));
+  return rows.filter(r=>(!fid||String(r.maintId||r.id).toLowerCase().includes(fid))&&(!kw||JSON.stringify(r).toLowerCase().includes(kw))&&(!st||r.status===st)&&(!as||r.assignee===as));
 }
 function render(){
   const today=new Date().toISOString().slice(0,10);
   document.getElementById('tbody').innerHTML=filtered().map(r=>`<tr onclick="show(${r.row})">
-    <td>${esc(r.maintId||r.id)}</td><td>${esc(r.category)}</td><td>${esc(r.severity)}</td>
+    <td><a href="#" onclick="show(${r.row});return false">${esc(r.maintId||r.id)}</a></td><td>${esc(r.category)}</td><td>${esc(r.severity)}</td>
     <td><span class="badge">${esc(r.status)}</span></td><td>${esc(r.assignee)}</td>
     <td class="${r.due&&r.due<today&&r.status!=='已解決'?'overdue':''}">${esc(r.due)}</td>
     <td>${esc(r.updated)}</td><td>${esc(r.title)}</td></tr>`).join('')
@@ -84,7 +84,10 @@ function show(row){
   current=rows.find(r=>r.row===row);
   document.getElementById('detail').innerHTML=`<div class="card"><b>${esc(current.title)}</b>
     <p>${esc(current.description)}</p><pre>${esc(current.steps)}</pre>
-    <div>關鍵字：${esc(current.keywords)}｜指派給：${esc(current.assignee)}｜期限：${esc(current.due)}｜狀態：${esc(current.status)}</div>
+    <div>維護編號：${esc(current.maintId||current.id)}｜分類：${esc(current.category)}｜嚴重性：${esc(current.severity)}｜狀態：${esc(current.status)}</div>
+    <div>指派給：${esc(current.assignee)}｜期限：${esc(current.due)}｜回報人：${esc(current.reporter)}｜記錄人：${esc(current.recorder)}｜原處理人：${esc(current.handler)}</div>
+    <div>建立：${esc(current.created)}｜更新：${esc(current.updated)}｜關鍵字：${esc(current.keywords)}</div>
+    <p>備註：${esc(current.note)}</p>
     <button onclick="edit()">填寫／編輯</button></div>`;
 }
 function showForm(){current=null;document.getElementById('form').style.display='block'}
