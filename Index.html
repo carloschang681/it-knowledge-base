@@ -1,71 +1,89 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
-<head>
-<meta charset="utf-8">
+<html lang="zh-Hant"><head><meta charset="utf-8">
 <style>
-body{font-family:system-ui,"Microsoft JhengHei",sans-serif;margin:0;background:#f6f7f9;color:#222}
-.wrap{max-width:900px;margin:0 auto;padding:20px}
-h1{font-size:22px}
-.card{background:#fff;border-radius:12px;padding:16px;margin:12px 0;box-shadow:0 1px 4px rgba(0,0,0,.08)}
-input,textarea,select{width:100%;box-sizing:border-box;padding:10px;margin:6px 0;border:1px solid #ccc;border-radius:8px;font-size:15px}
-button{background:#0b6e4f;color:#fff;border:0;padding:10px 18px;border-radius:8px;font-size:15px;cursor:pointer}
-.tag{display:inline-block;background:#e6f2ec;color:#0b6e4f;padding:2px 8px;border-radius:99px;font-size:12px;margin-right:6px}
+body{font-family:system-ui,"Microsoft JhengHei",sans-serif;margin:0;background:#eef2f7;color:#222}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+h1{font-size:20px}.card{background:#fff;border-radius:10px;padding:14px;margin:10px 0;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+input,textarea,select{padding:8px;margin:4px;border:1px solid #bbb;border-radius:6px;font-size:14px}
+button{background:#1455d9;color:#fff;border:0;padding:9px 16px;border-radius:6px;cursor:pointer}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px solid #e3e8f0;padding:8px;text-align:left}
+tr:hover{background:#f5f8ff;cursor:pointer}.overdue{color:#c0392b;font-weight:bold}
+.badge{background:#e8eefc;color:#1455d9;padding:2px 8px;border-radius:99px;font-size:12px}
 pre{white-space:pre-wrap;font-family:inherit;background:#fafafa;padding:10px;border-radius:8px}
-.meta{color:#666;font-size:13px}
-</style>
-</head>
-<body>
-<div class="wrap">
+</style></head><body><div class="wrap">
 <h1>資訊部問題與解法知識庫</h1>
-
 <div class="card">
-  <input id="kw" placeholder="搜尋關鍵字，例如：積分、印表機、NBLink">
-  <button onclick="search()">搜尋</button>
-  <button onclick="document.getElementById('kw').value='';search()">顯示全部</button>
+<b>查詢條件</b><br>
+<input id="kw" placeholder="關鍵字">
+<select id="fStatus"><option value="">全部狀態</option><option>待填寫</option><option>處理中</option><option>已解決</option></select>
+<input id="fAssignee" placeholder="指派給">
+<button onclick="render()">查詢</button>
+<button onclick="exportCsv()">匯出 CSV</button>
+<button onclick="showForm()">＋ 派送／回報問題</button>
 </div>
-
-<div id="results"></div>
-
-<div class="card">
-  <h3>新增記錄</h3>
-  <input id="category" placeholder="分類，例如：NBLink／硬體／網路／帳號">
-  <input id="title" placeholder="問題標題 *">
-  <textarea id="description" rows="3" placeholder="問題描述／症狀"></textarea>
-  <textarea id="steps" rows="6" placeholder="解決方法（步驟，一行一步）"></textarea>
-  <input id="keywords" placeholder="關鍵字（逗號分隔）">
-  <input id="recorder" placeholder="記錄人">
-  <input id="handler" placeholder="原處理人">
-  <input id="note" placeholder="備註">
-  <button onclick="add()">儲存</button>
-  <span id="msg" class="meta"></span>
-</div>
-</div>
-
+<div class="card"><table><thead><tr>
+<th>編號</th><th>類別</th><th>嚴重性</th><th>狀態</th><th>指派給</th><th>完成期限</th><th>更新</th><th>摘要</th><th>扣點</th>
+</tr></thead><tbody id="tbody"></tbody></table></div>
+<div id="detail"></div>
+<div class="card" id="form" style="display:none">
+<h3>派送／回報問題</h3>
+<input id="category" placeholder="分類"><input id="title" placeholder="問題標題／摘要 *" style="width:40%">
+<select id="severity"><option value="">嚴重性</option><option>高</option><option>中</option><option>低</option></select>
+<select id="status"><option>待填寫</option><option>處理中</option><option>已解決</option></select><br>
+<input id="assignee" placeholder="指派給（部門人員）"><input id="due" type="date">
+<input id="reporter" placeholder="回報人"><input id="recorder" placeholder="記錄人">
+<input id="handler" placeholder="原處理人"><input id="maintId" placeholder="維護編號">
+<select id="charge"><option value="">是否扣點</option><option>是</option><option>否</option></select><br>
+<textarea id="description" rows="3" style="width:96%" placeholder="問題描述／症狀"></textarea><br>
+<textarea id="steps" rows="6" style="width:96%" placeholder="解決方法（步驟，一行一步）"></textarea><br>
+<input id="keywords" placeholder="關鍵字（逗號分隔）" style="width:40%"><input id="note" placeholder="備註">
+<button onclick="save()">儲存</button> <span id="msg"></span>
+</div></div>
 <script>
+let rows=[],current=null;
 function esc(s){return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
-function search(){
-  google.script.run.withSuccessHandler(rows=>{
-    document.getElementById('results').innerHTML = rows.length ? rows.map(r=>`
-      <div class="card">
-        <span class="tag">${esc(r.category)}</span><b>${esc(r.title)}</b>
-        <p>${esc(r.description)}</p>
-        <pre>${esc(r.steps)}</pre>
-        <div class="meta">關鍵字：${esc(r.keywords)}｜記錄人：${esc(r.recorder)}｜原處理人：${esc(r.handler)}｜更新：${esc(r.updated)}</div>
-        ${r.note?`<div class="meta">備註：${esc(r.note)}</div>`:''}
-      </div>`).join('') : '<div class="card">找不到符合的記錄</div>';
-  }).searchKnowledge(document.getElementById('kw').value);
+function load(){google.script.run.withSuccessHandler(r=>{rows=r;render()}).listKnowledge()}
+function filtered(){
+  const kw=document.getElementById('kw').value.toLowerCase(),st=document.getElementById('fStatus').value,
+        as=document.getElementById('fAssignee').value.trim();
+  return rows.filter(r=>(!kw||JSON.stringify(r).toLowerCase().includes(kw))&&(!st||r.status===st)&&(!as||r.assignee===as));
 }
-function add(){
-  const data={};
-  ['category','title','description','steps','keywords','recorder','handler','note']
+function render(){
+  const today=new Date().toISOString().slice(0,10);
+  document.getElementById('tbody').innerHTML=filtered().map(r=>`<tr onclick="show(${r.row})">
+    <td>${esc(r.id)}</td><td>${esc(r.category)}</td><td>${esc(r.severity)}</td>
+    <td><span class="badge">${esc(r.status)}</span></td><td>${esc(r.assignee)}</td>
+    <td class="${r.due&&r.due<today&&r.status!=='已解決'?'overdue':''}">${esc(r.due)}</td>
+    <td>${esc(r.updated)}</td><td>${esc(r.title)}</td><td>${esc(r.charge)}</td></tr>`).join('')
+    ||'<tr><td colspan="9">尚無紀錄</td></tr>';
+}
+function show(row){
+  current=rows.find(r=>r.row===row);
+  document.getElementById('detail').innerHTML=`<div class="card"><b>${esc(current.title)}</b>
+    <p>${esc(current.description)}</p><pre>${esc(current.steps)}</pre>
+    <div>關鍵字：${esc(current.keywords)}｜指派給：${esc(current.assignee)}｜期限：${esc(current.due)}｜狀態：${esc(current.status)}</div>
+    <button onclick="edit()">填寫／編輯</button></div>`;
+}
+function showForm(){current=null;document.getElementById('form').style.display='block'}
+function edit(){
+  showForm();
+  ['category','title','severity','status','assignee','due','reporter','recorder','handler','maintId','charge','description','steps','keywords','note']
+    .forEach(id=>document.getElementById(id).value=current[id]||'');
+}
+function save(){
+  const data=current?{row:current.row,id:current.id,created:current.created}:{};
+  ['category','title','severity','status','assignee','due','reporter','recorder','handler','maintId','charge','description','steps','keywords','note']
     .forEach(id=>data[id]=document.getElementById(id).value.trim());
   if(!data.title){alert('請填問題標題');return}
-  google.script.run.withSuccessHandler(res=>{
-    document.getElementById('msg').textContent='已儲存 '+res.id;
-    search();
-  }).addKnowledge(data);
+  google.script.run.withSuccessHandler(()=>{document.getElementById('msg').textContent='已儲存';load()}).saveKnowledge(data);
 }
-search();
-</script>
-</body>
-</html>
+function exportCsv(){
+  const head=['編號','分類','標題','狀態','嚴重性','指派給','完成期限','回報人','更新日期','是否扣點'];
+  const lines=[head.join(',')].concat(filtered().map(r=>[r.id,r.category,r.title,r.status,r.severity,r.assignee,r.due,r.reporter,r.updated,r.charge]
+    .map(v=>'"'+String(v||'').replace(/"/g,'""')+'"').join(',')));
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\ufeff'+lines.join('\n')],{type:'text/csv'}));
+  a.download='知識庫.csv';a.click();
+}
+load();
+</script></body></html>
