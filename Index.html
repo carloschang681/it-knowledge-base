@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<style>
+body{font-family:system-ui,"Microsoft JhengHei",sans-serif;margin:0;background:#f6f7f9;color:#222}
+.wrap{max-width:900px;margin:0 auto;padding:20px}
+h1{font-size:22px}
+.card{background:#fff;border-radius:12px;padding:16px;margin:12px 0;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+input,textarea,select{width:100%;box-sizing:border-box;padding:10px;margin:6px 0;border:1px solid #ccc;border-radius:8px;font-size:15px}
+button{background:#0b6e4f;color:#fff;border:0;padding:10px 18px;border-radius:8px;font-size:15px;cursor:pointer}
+.tag{display:inline-block;background:#e6f2ec;color:#0b6e4f;padding:2px 8px;border-radius:99px;font-size:12px;margin-right:6px}
+pre{white-space:pre-wrap;font-family:inherit;background:#fafafa;padding:10px;border-radius:8px}
+.meta{color:#666;font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>資訊部問題與解法知識庫</h1>
+
+<div class="card">
+  <input id="kw" placeholder="搜尋關鍵字，例如：積分、印表機、NBLink">
+  <button onclick="search()">搜尋</button>
+  <button onclick="document.getElementById('kw').value='';search()">顯示全部</button>
+</div>
+
+<div id="results"></div>
+
+<div class="card">
+  <h3>新增記錄</h3>
+  <input id="category" placeholder="分類，例如：NBLink／硬體／網路／帳號">
+  <input id="title" placeholder="問題標題 *">
+  <textarea id="description" rows="3" placeholder="問題描述／症狀"></textarea>
+  <textarea id="steps" rows="6" placeholder="解決方法（步驟，一行一步）"></textarea>
+  <input id="keywords" placeholder="關鍵字（逗號分隔）">
+  <input id="recorder" placeholder="記錄人">
+  <input id="handler" placeholder="原處理人">
+  <input id="note" placeholder="備註">
+  <button onclick="add()">儲存</button>
+  <span id="msg" class="meta"></span>
+</div>
+</div>
+
+<script>
+function esc(s){return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function search(){
+  google.script.run.withSuccessHandler(rows=>{
+    document.getElementById('results').innerHTML = rows.length ? rows.map(r=>`
+      <div class="card">
+        <span class="tag">${esc(r.category)}</span><b>${esc(r.title)}</b>
+        <p>${esc(r.description)}</p>
+        <pre>${esc(r.steps)}</pre>
+        <div class="meta">關鍵字：${esc(r.keywords)}｜記錄人：${esc(r.recorder)}｜原處理人：${esc(r.handler)}｜更新：${esc(r.updated)}</div>
+        ${r.note?`<div class="meta">備註：${esc(r.note)}</div>`:''}
+      </div>`).join('') : '<div class="card">找不到符合的記錄</div>';
+  }).searchKnowledge(document.getElementById('kw').value);
+}
+function add(){
+  const data={};
+  ['category','title','description','steps','keywords','recorder','handler','note']
+    .forEach(id=>data[id]=document.getElementById(id).value.trim());
+  if(!data.title){alert('請填問題標題');return}
+  google.script.run.withSuccessHandler(res=>{
+    document.getElementById('msg').textContent='已儲存 '+res.id;
+    search();
+  }).addKnowledge(data);
+}
+search();
+</script>
+</body>
+</html>
