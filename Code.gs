@@ -1,7 +1,8 @@
 /**
  * 資訊部問題與解法知識庫（免 Muse 登入版）
  * 部署：Apps Script → 部署 → 網頁應用程式
- * 執行身分：我；存取權：任何人（或公司網域）→ 同事開連結即可使用，不需 Muse 帳號
+ * 執行身分：我；存取權：建議選公司網域內（同事用公司 Google 帳號，不需 Muse）
+ * 注意：若選「任何人」，拿到連結的人都能查看、編輯與匯出，請勿用於內部資料。
  */
 const SPREADSHEET_ID = '1e0nhX_W9SAh7jKxWG97QOTot6AYau_dr8VPpkvRoZ5c';
 const SHEET_NAME = '知識庫';
@@ -18,19 +19,23 @@ function getSheet_() {
 }
 function listKnowledge() {
   const values = getSheet_().getDataRange().getValues();
-  return values.slice(1).filter(r => r[2]).map((r, i) => ({
-    row: i + 2, id: r[0], category: r[1], title: r[2], description: r[3],
-    steps: r[4], keywords: r[5], recorder: r[6], handler: r[7],
-    created: fmt_(r[8]), updated: fmt_(r[9]), note: r[10], status: r[11],
-    severity: r[12], reporter: r[13], charge: r[14], maintId: r[15],
-    assignee: r[16], due: fmt_(r[17])
-  })).reverse();
+  return values.slice(1)
+    .map((r, i) => ({
+      row: i + 2, id: r[0], category: r[1], title: r[2], description: r[3],
+      steps: r[4], keywords: r[5], recorder: r[6], handler: r[7],
+      created: fmt_(r[8]), updated: fmt_(r[9]), note: r[10], status: r[11],
+      severity: r[12], reporter: r[13], charge: r[14], maintId: r[15],
+      assignee: r[16], due: fmt_(r[17])
+    }))
+    .filter(r => r.title)
+    .reverse();
 }
 function fmt_(v) {
   if (v instanceof Date) return Utilities.formatDate(v, 'Asia/Taipei', 'yyyy-MM-dd');
   return String(v || '');
 }
 function saveKnowledge(data) {
+  if (!data || !String(data.title || '').trim()) throw new Error('請填問題標題');
   const sheet = getSheet_();
   const now = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd');
   const row = [
@@ -41,7 +46,14 @@ function saveKnowledge(data) {
     data.severity || '', data.reporter || '', data.charge || '',
     data.maintId || '', data.assignee || '', data.due || ''
   ];
-  if (data.row) sheet.getRange(data.row, 1, 1, 18).setValues([row]);
-  else sheet.appendRow(row);
+  if (data.row) {
+    const existingId = sheet.getRange(data.row, 1).getValue();
+    if (data.id && existingId && String(existingId) !== String(data.id)) {
+      throw new Error('紀錄位置已變更，請重新整理後再編輯');
+    }
+    sheet.getRange(data.row, 1, 1, 18).setValues([row]);
+  } else {
+    sheet.appendRow(row);
+  }
   return { ok: true, id: row[0] };
 }
